@@ -1,0 +1,8 @@
+.build/
+build/
+build-personal/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+Quota/Configuration/Local.xcconfig

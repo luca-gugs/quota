@@ -1,0 +1,9 @@
+MACOSX_DEPLOYMENT_TARGET = 14.0
+SWIFT_VERSION = 5.0
+// Local builds deliberately do not use any Apple development identity.
+CODE_SIGNING_ALLOWED = NO
+CODE_SIGN_STYLE = Manual
+DEVELOPMENT_TEAM =
+QUOTA_APP_GROUP = $(DEVELOPMENT_TEAM).com.luca.Quota.shared
+#include? "Local.xcconfig"
+ALWAYS_SEARCH_USER_PATHS = NO
