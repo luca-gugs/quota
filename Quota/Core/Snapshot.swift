@@ -24,6 +24,9 @@ struct AccountSummary: Codable, Identifiable, Equatable {
 }
 
 extension AccountSummary {
+    /// Emails are blurred on screen until clicked; claude-swap aliases stay readable.
+    var labelIsEmail: Bool { label.contains("@") }
+
     /// A window whose reset passed after the reading no longer reflects current usage.
     func isStale(_ window: UsageWindow, at date: Date = .now) -> Bool {
         guard let resetsAt = window.resetsAt else { return false }

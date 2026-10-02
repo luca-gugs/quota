@@ -181,6 +181,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switchingTo = account.id
         switchNote = nil
         log.notice("Switching Claude account")
+        // Emails stay blurred in the panel, so the note names only aliases.
+        let name = account.labelIsEmail ? "the selected account" : account.label
         Task {
             let note: SwitchNote
             do {
@@ -191,10 +193,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     next.accounts[index].isSignedIn = next.accounts[index].id == account.id
                 }
                 save(next)
-                note = SwitchNote(text: "Switched to \(account.label). Running Claude Code sessions pick it up within about 30 seconds.", isError: false)
+                note = SwitchNote(text: "Switched to \(name). Running Claude Code sessions pick it up within about 30 seconds.", isError: false)
             } catch {
                 log.error("Switching Claude account failed: \(error.localizedDescription, privacy: .public)")
-                note = SwitchNote(text: "Couldn't switch to \(account.label): \(error.localizedDescription)", isError: true)
+                note = SwitchNote(text: "Couldn't switch to \(name): \(error.localizedDescription)", isError: true)
             }
             switchNote = note
             switchingTo = nil
@@ -332,6 +334,8 @@ private struct AccountCard: View {
     var onSwitch: (() -> Void)?
     var isSwitching = false
     var switchDisabled = false
+    /// Emails stay blurred until clicked, and blur again when the panel closes.
+    @State private var showsEmail = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -342,7 +346,16 @@ private struct AccountCard: View {
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(account.label).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                    if account.labelIsEmail {
+                        Text(account.label).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                            .blur(radius: showsEmail ? 0 : 5)
+                            .animation(.easeOut(duration: 0.15), value: showsEmail)
+                            .contentShape(Rectangle())
+                            .onTapGesture { showsEmail.toggle() }
+                            .help(showsEmail ? "Click to hide email" : "Click to show email")
+                    } else {
+                        Text(account.label).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                    }
                     Text(subtitle).font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -371,6 +384,7 @@ private struct AccountCard: View {
         .padding(12)
         .opacity(account.isSignedIn ? 1 : 0.75)
         .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+        .onDisappear { showsEmail = false }
     }
 
     private var subtitle: String {

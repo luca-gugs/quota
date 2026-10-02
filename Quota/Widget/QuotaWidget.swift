@@ -1,9 +1,32 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
 struct QuotaEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot?
+    /// Accounts whose email has been clicked to show; the rest stay blurred.
+    var shownEmails: Set<String> = ShowEmailIntent.shown
+}
+
+/// Clicking a blurred email shows it; clicking it again hides it.
+struct ShowEmailIntent: AppIntent {
+    static var title: LocalizedStringResource = "Show or Hide Email"
+    static var isDiscoverable = false
+    private static let key = "shownEmails"
+    static var shown: Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+
+    @Parameter(title: "Account") var accountID: String
+
+    init() {}
+    init(accountID: String) { self.accountID = accountID }
+
+    func perform() async throws -> some IntentResult {
+        var shown = Self.shown
+        if shown.remove(accountID) == nil { shown.insert(accountID) }
+        UserDefaults.standard.set(Array(shown), forKey: Self.key)
+        return .result()
+    }
 }
 
 struct QuotaProvider: TimelineProvider {
@@ -39,7 +62,13 @@ struct QuotaWidgetView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 5) {
                             if account.isSignedIn { Circle().fill(.green).frame(width: 6, height: 6) }
-                            Text(account.label).font(.subheadline.bold()).lineLimit(1).truncationMode(.middle)
+                            if account.labelIsEmail {
+                                Button(intent: ShowEmailIntent(accountID: account.id)) { label(account) }
+                                    .buttonStyle(.plain)
+                                    .blur(radius: entry.shownEmails.contains(account.id) ? 0 : 5)
+                            } else {
+                                label(account)
+                            }
                             Spacer(minLength: 4)
                             Text(status(account)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
@@ -60,6 +89,10 @@ struct QuotaWidgetView: View {
         }
         .containerBackground(.background, for: .widget)
         .widgetURL(URL(string: "quota://usage"))
+    }
+
+    private func label(_ account: AccountSummary) -> some View {
+        Text(account.label).font(.subheadline.bold()).lineLimit(1).truncationMode(.middle)
     }
 
     private func status(_ account: AccountSummary) -> String {
