@@ -121,6 +121,8 @@ private struct WindowRow: View {
                     .monospacedDigit().frame(width: 34, alignment: .trailing)
                 if let reset = window.resetsAt {
                     Text(resetText(reset, now: now)).foregroundStyle(.secondary).frame(width: 76, alignment: .trailing).lineLimit(1)
+                } else if window.isIdle {
+                    Text("Not started").foregroundStyle(.secondary).frame(width: 76, alignment: .trailing).lineLimit(1)
                 }
             }
         }.font(.caption)

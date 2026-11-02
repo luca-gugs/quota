@@ -410,7 +410,11 @@ private struct UsageRow: View {
                 if isStale {
                     Text("Reset since last reading").foregroundStyle(.secondary)
                 } else {
-                    if let reset = window.resetsAt { Text(resetText(reset, now: now)).foregroundStyle(.tertiary) }
+                    if let reset = window.resetsAt {
+                        Text(resetText(reset, now: now)).foregroundStyle(.tertiary)
+                    } else if window.isIdle {
+                        Text("Not started").foregroundStyle(.tertiary)
+                    }
                     Text(window.percentUsed.map { "\(Int($0.rounded()))%" } ?? "—")
                         .monospacedDigit().fontWeight(.semibold).frame(minWidth: 34, alignment: .trailing)
                 }

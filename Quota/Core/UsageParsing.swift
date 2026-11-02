@@ -154,6 +154,22 @@ enum ClaudeSwapUsage {
         return row?["number"] as? Int
     }
 
+    /// claude-swap caches each reading for minutes, so a session window that opened since its
+    /// last poll would still show as idle. The direct read of the signed-in account is fresher;
+    /// it replaces that account's row when it's newer. Other accounts are left as listed.
+    static func overlay(_ accounts: [AccountSummary], with direct: AccountSummary) -> [AccountSummary] {
+        accounts.map { row in
+            guard row.id == direct.id,
+                  (direct.lastSuccessfulFetch ?? .distantPast) > (row.lastSuccessfulFetch ?? .distantPast) else { return row }
+            var merged = row
+            merged.windows = direct.windows
+            merged.lastSuccessfulFetch = direct.lastSuccessfulFetch
+            merged.plan = direct.plan ?? row.plan
+            merged.problem = nil
+            return merged
+        }
+    }
+
     /// Interprets `cswap switch --json`; throws with claude-swap's reason when it didn't switch.
     static func checkSwitch(_ data: Data) throws {
         let root = try object(data)

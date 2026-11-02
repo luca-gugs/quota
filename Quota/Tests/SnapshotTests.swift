@@ -169,6 +169,18 @@ import Foundation
         precondition(rejected { _ = try ClaudeSwapUsage.outcome(list: Data(#"{"schemaVersion": 1, "error": {"message": "x"}}"#.utf8)) } == false)
         precondition(rejected { _ = try ClaudeSwapUsage.outcome(list: Data(#"{"error": {"message": "locked"}}"#.utf8)) })
 
+        // A fresher direct read of the signed-in account replaces its cached claude-swap reading.
+        let fetched = rows[1].lastSuccessfulFetch!
+        let opened = UsageWindow(id: "session", label: "Session", percentUsed: 0, resetsAt: fetched.addingTimeInterval(18_000))
+        var signedIn = AccountSummary(id: rows[1].id, label: "b@example.com", provider: "Claude", plan: "Max", windows: [opened],
+                                      lastSuccessfulFetch: fetched.addingTimeInterval(120), isSignedIn: true)
+        let overlaid = ClaudeSwapUsage.overlay(rows, with: signedIn)
+        precondition(overlaid[1].windows == [opened] && overlaid[1].label == "work" && overlaid[1].plan == "Max")
+        precondition(overlaid[0] == rows[0] && overlaid[2] == rows[2], "Other accounts are untouched")
+        signedIn.lastSuccessfulFetch = fetched.addingTimeInterval(-60)
+        precondition(ClaudeSwapUsage.overlay(rows, with: signedIn) == rows, "An older direct read doesn't win")
+        precondition(UsageWindow(id: "s", label: "S", percentUsed: 0, resetsAt: nil).isIdle && !opened.isIdle)
+
         let slots = try ["claude:b@example.com|org-b", "claude:c@example.com", "claude:b@example.com|other-org"]
             .map { try ClaudeSwapUsage.slot(for: $0, list: list) }
         precondition(slots == [2, 3, nil], "Slots resolve by email + organization; no-org accounts too; another org is a different account")

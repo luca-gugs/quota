@@ -92,12 +92,16 @@ enum ClaudeSource {
     private static let session = URLSession(configuration: .ephemeral)
 
     static func refresh(at date: Date) async -> RefreshOutcome {
+        // The direct read runs alongside claude-swap: it's the fallback, and it also freshens
+        // the signed-in account, whose session window claude-swap may have last seen idle.
+        async let direct = readSignedIn(at: date)
         if let cswap = await ExecutableLocator.claudeSwap.executable(),
            let result = try? await runProcess(cswap, ["list", "--json"], timeout: 45),
            case .readings(let accounts)? = try? ClaudeSwapUsage.outcome(list: result.output), !accounts.isEmpty {
-            return .readings(accounts)
+            guard case .reading(let signedIn) = await direct else { return .readings(accounts) }
+            return .readings(ClaudeSwapUsage.overlay(accounts, with: signedIn))
         }
-        return await readSignedIn(at: date)
+        return await direct
     }
 
     private static func readSignedIn(at date: Date) async -> RefreshOutcome {

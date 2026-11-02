@@ -8,6 +8,12 @@ struct UsageWindow: Codable, Identifiable, Equatable {
     let resetsAt: Date?
 }
 
+extension UsageWindow {
+    /// The API reports no reset while a window has no usage in it: the timer starts with the
+    /// first message, not on a schedule.
+    var isIdle: Bool { resetsAt == nil && (percentUsed ?? 0) == 0 }
+}
+
 struct AccountSummary: Codable, Identifiable, Equatable {
     /// Provider-qualified identity that every source for the provider agrees on,
     /// e.g. "claude:<email>|<organization uuid>". Never a claude-swap slot number.
