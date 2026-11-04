@@ -75,10 +75,19 @@ enum ClaudeUsage {
         guard let account = root["account"] as? JSON,
               let email = account["email"] as? String, !email.isEmpty
         else { throw ParseError.malformed("profile") }
-        let organization = (root["organization"] as? JSON)?["uuid"] as? String
-        return AccountSummary(id: accountID(email: email, organization: organization), label: email,
-                              provider: provider, plan: plan.map(\.capitalized), windows: try windows(from: usage),
-                              lastSuccessfulFetch: date, isSignedIn: true)
+        let organization = root["organization"] as? JSON
+        return AccountSummary(id: accountID(email: email, organization: organization?["uuid"] as? String), label: email,
+                              provider: provider, plan: planDisplayName(organization) ?? plan.map(\.capitalized),
+                              windows: try windows(from: usage), lastSuccessfulFetch: date, isSignedIn: true)
+    }
+
+    /// The plan's marketing name (e.g. "Ultra", whose credential still says subscriptionType "max").
+    /// Same validation Claude Code applies before showing it.
+    private static func planDisplayName(_ organization: JSON?) -> String? {
+        guard let name = organization?["plan_display_name"] as? String,
+              name.range(of: #"^[\p{L}\p{N}](?:[\p{L}\p{N} .+-]{0,38}[\p{L}\p{N}+])?$"#, options: .regularExpression) != nil
+        else { return nil }
+        return name
     }
 
     static func windows(from usage: Data) throws -> [UsageWindow] {

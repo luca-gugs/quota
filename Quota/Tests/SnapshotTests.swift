@@ -133,6 +133,12 @@ import Foundation
         let profile = Data(#"{"account": {"uuid": "fb9527b2", "email": "Person@Example.com"}, "organization": {"uuid": "ORG-1", "name": "Org"}}"#.utf8)
         let summary = try ClaudeUsage.account(profile: profile, usage: usage, plan: "max", at: Date(timeIntervalSince1970: 1))
         precondition(summary.id == "claude:person@example.com|org-1" && summary.label == "Person@Example.com" && summary.plan == "Max")
+        let ultra = Data(#"{"account": {"email": "p@example.com"}, "organization": {"uuid": "o", "organization_type": "claude_max", "plan_display_name": "Ultra"}}"#.utf8)
+        let ultraPlan = try ClaudeUsage.account(profile: ultra, usage: usage, plan: "max", at: .now).plan
+        precondition(ultraPlan == "Ultra", "The profile's plan name wins over the credential's subscription type")
+        let unsafe = Data(#"{"account": {"email": "p@example.com"}, "organization": {"uuid": "o", "plan_display_name": "<b>Ultra</b>"}}"#.utf8)
+        let unsafePlan = try ClaudeUsage.account(profile: unsafe, usage: usage, plan: "max", at: .now).plan
+        precondition(unsafePlan == "Max", "A plan name Claude Code would reject falls back to the subscription type")
         precondition(rejected { _ = try ClaudeUsage.account(profile: Data(#"{"account": {}}"#.utf8), usage: usage, plan: nil, at: .now) },
                      "A reading without an account identity is rejected")
 
