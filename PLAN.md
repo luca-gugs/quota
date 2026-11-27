@@ -36,6 +36,7 @@ Updated 2026-10-01.
 - [ ] Test the process helper (`runProcess`) directly; its earlier `waitUntilExit` stall had no test coverage.
 - [ ] Optional: show the tightest percentage next to the menu-bar icon.
 - [ ] Optional: configurable refresh interval and account labels/order.
-- [ ] Polish: accessibility pass, light appearance check, README screenshots with synthetic data.
+- [ ] Polish: accessibility pass.
+- [x] README screenshots with synthetic data, via `--demo` (2026-11-27).
 
 Feasibility research and history: [docs/feasibility.md](docs/feasibility.md).

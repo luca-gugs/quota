@@ -8,7 +8,7 @@ private let log = Logger(subsystem: "com.luca.Quota", category: "refresh")
 @main enum Launcher {
     static func main() {
         if CommandLine.arguments.contains("--print-usage") { return printUsage() }
-        if handOffToRunningCopy() { return }
+        if !QuotaModel.isDemo, handOffToRunningCopy() { return }
         QuotaApp.main()
     }
 
@@ -51,6 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // SwiftUI builds the menu-bar panel's content only on first click; start refreshing now.
         log.notice("Launched")
         _ = QuotaModel.shared
+        if QuotaModel.isDemo {
+            let arguments = CommandLine.arguments
+            if arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+            (arguments.contains("--settings") ? AppWindow.settings : AppWindow.usage).show()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -105,6 +110,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor final class QuotaModel: ObservableObject {
     static let shared = QuotaModel()
     static let refreshInterval: TimeInterval = 300
+    /// `--demo` (optionally `--dark`, `--settings`): made-up accounts, for screenshots. Never reads providers,
+    /// saves, alerts, or switches.
+    static let isDemo = CommandLine.arguments.contains("--demo")
 
     @Published private(set) var snapshot: WidgetSnapshot
     @Published private(set) var isRefreshing = false
@@ -130,6 +138,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var refreshQueued = false
 
     private init() {
+        if Self.isDemo {
+            snapshot = .showcase(at: .now)
+            widgetConnected = true
+            canSwitchClaude = true
+            lastRefresh = .now
+            return
+        }
         let saved = [shared, local].compactMap { try? $0?.read() }
         var loaded = saved.max { $0.generatedAt < $1.generatedAt } ?? .empty
         loaded.removeLegacyAccounts()
@@ -151,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func refresh() {
         guard !isRefreshing else { return }
+        guard !Self.isDemo else { lastRefresh = .now; return }
         isRefreshing = true
         log.notice("Refresh started")
         let started = ContinuousClock.now
@@ -177,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func switchClaude(to account: AccountSummary) {
-        guard switchingTo == nil else { return }
+        guard switchingTo == nil, !Self.isDemo else { return }
         switchingTo = account.id
         switchNote = nil
         log.notice("Switching Claude account")
@@ -226,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func save(_ next: WidgetSnapshot) {
+        guard !Self.isDemo else { snapshot = next; return }
         let changed = next.accounts != snapshot.accounts
         snapshot = next
         do { try local?.write(next) } catch { log.error("Saving snapshot failed: \(error)") }
@@ -237,6 +254,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.error("Sharing snapshot with the widget failed: \(error)")
         }
         if changed { WidgetCenter.shared.reloadAllTimelines() }
+    }
+}
+
+extension WidgetSnapshot {
+    /// What `--demo` shows: two Claude accounts (one switchable via claude-swap) and Codex.
+    static func showcase(at now: Date) -> Self {
+        func window(_ id: String, _ label: String, _ used: Double, resetsIn seconds: TimeInterval) -> UsageWindow {
+            UsageWindow(id: id, label: label, percentUsed: used, resetsAt: now.addingTimeInterval(seconds))
+        }
+        return Self(generatedAt: now, accounts: [
+            AccountSummary(id: "claude:you@example.com|personal", label: "you@example.com", provider: ClaudeUsage.provider, plan: "Max",
+                           windows: [window("session", "Session", 38, resetsIn: 8_040),
+                                     window("weekly_all", "Weekly", 61, resetsIn: 280_000),
+                                     window("weekly_scoped:Fable", "Weekly · Fable", 84, resetsIn: 280_000)],
+                           lastSuccessfulFetch: now, isSignedIn: true),
+            AccountSummary(id: "claude:work@example.com|work", label: "work", provider: ClaudeUsage.provider, plan: "Max",
+                           windows: [window("session", "Session", 93, resetsIn: 2_820),
+                                     window("weekly_all", "Weekly", 47, resetsIn: 450_000)],
+                           lastSuccessfulFetch: now, isSignedIn: false),
+            AccountSummary(id: "codex:demo", label: "you@example.com", provider: CodexUsage.provider, plan: "Pro",
+                           windows: [window("primary", "Session", 12, resetsIn: 14_520),
+                                     window("secondary", "Weekly", 46, resetsIn: 390_000)],
+                           lastSuccessfulFetch: now, isSignedIn: true),
+        ], isDemo: true)
     }
 }
 

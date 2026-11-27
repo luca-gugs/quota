@@ -1,8 +1,27 @@
 # Quota
 
-A native macOS menu-bar panel showing plan usage for your Claude and Codex accounts, with an optional large desktop widget.
+A small native macOS menu-bar app that shows how much of your **Claude** and **Codex** plan limits you've used: session, weekly, and per-model windows, across several accounts, with reset countdowns and an alert before you hit a limit. There's also an optional large desktop widget.
 
-**Status (2026-10-01): working with live data.** The panel reads real Claude and Codex usage and refreshes it automatically. The desktop widget needs a build signed with your personal team (see below).
+![Quota's usage panel in light and dark mode](docs/images/hero.png)
+
+<sub>Screenshots use made-up accounts (`Quota --demo`). Emails stay blurred until you click them.</sub>
+
+## A note before you use this
+
+This was heavily vibe coded. I built it with AI coding agents to fix one daily annoyance: I juggle a couple of Claude accounts plus Codex, and I kept running into limits I couldn't see coming. It has worked nicely for me every day since, but it's a personal tool, not a maintained product. It was built for my machine and my setup, and it leans on undocumented endpoints that can change without notice.
+
+**If you want something like this, I'd recommend [CodexBar](https://github.com/steipete/CodexBar)** by Peter Steinberger. It's the more complete, actively maintained project for the same problem. I'm publishing Quota because for me personally it's currently the better fit. It switches between Claude accounts through [claude-swap](https://github.com/realiti4/claude-swap) right from the panel, and it does exactly what I need and nothing else. Take it as a reference or a starting point, not a recommendation.
+
+## What it does
+
+- **Every account at a glance:** each Claude account claude-swap manages, plus the signed-in Codex account, with a green dot for the one in use.
+- **Every window the provider reports:** session, weekly, and per-model weekly limits, each with its reset time. Bars turn orange at 70% and red at 90%.
+- **One-click Claude account switching** (with claude-swap): **Switch** makes that account the one Claude Code uses.
+- **Limit alerts:** a notification when any window crosses your threshold (90% by default), naming another account that still has room.
+- **Read-only and local:** Quota never refreshes, copies, stores, or logs a login. It reads what Claude Code, claude-swap, and the Codex CLI already have.
+- **Lives in the menu bar,** and opens as a window from Spotlight when the notch hides the icon.
+
+![Quota Settings](docs/images/settings.png)
 
 ## How it reads usage
 
@@ -22,7 +41,7 @@ Quota lives in the menu bar. Opening it again from Spotlight, Finder, or the app
 
 ## Build and run
 
-Requires Xcode with the macOS SDK and macOS 14 or later. Python 3 is only needed to regenerate the project.
+Requires Xcode with the macOS SDK and macOS 14 or later. Python 3 is only needed to regenerate the project. There are no prebuilt releases: you build it yourself, and the signed install needs your own Apple developer team (the bundle IDs are `com.luca.Quota*`, so change them in `scripts/generate-project.py` if you like).
 
 ```sh
 make check   # tests + unsigned app/widget build
@@ -34,6 +53,8 @@ build/DerivedData.noindex/Build/Products/Debug/Quota.app/Contents/MacOS/Quota --
 ```sh
 make install   # tests, signed Release build, signature checks, install to /Applications, relaunch
 ```
+
+To see the UI without any accounts, run the built app with `--demo` (add `--dark` for dark mode, or `--settings` for the Settings window). It shows made-up accounts and never reads providers, saves, alerts, or switches. That's how the screenshots above were taken.
 
 `make install` signs with the team in the ignored `Quota/Configuration/Local.xcconfig` (`DEVELOPMENT_TEAM`), and refuses any team listed in `QUOTA_NEVER_SIGN_WITH` there. It selects the certificate by the team ID inside it, not by display name, because certificate names can be misleading. It signs by fingerprint with manual signing and no automatic provisioning. Before touching `/Applications`, it verifies the team on both the app and the widget, the App Group entitlements, and the widget sandbox. It only ever replaces an existing Quota.app. Re-run it after every change; notification permission and Open at login persist across reinstalls. Build products go under `build/*.noindex` and are unregistered from LaunchServices, so only `/Applications/Quota.app` shows up in the app launcher and widget gallery.
 
@@ -51,3 +72,7 @@ make install   # tests, signed Release build, signature checks, install to /Appl
 - `Quota/Tests/SnapshotTests.swift`: store, account switching, and parser tests against synthetic fixtures.
 
 The companion app is not sandboxed, because it runs the Codex CLI and reads Claude Code's Keychain item. The widget is sandboxed and reads only the shared snapshot, which never contains credentials.
+
+`PLAN.md` and `docs/feasibility.md` are the working notes from building it, kept as they were.
+
+Quota isn't affiliated with Anthropic, OpenAI, CodexBar, or claude-swap.
